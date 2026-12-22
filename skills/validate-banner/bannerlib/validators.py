@@ -6,6 +6,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import List, Optional
+from urllib.parse import unquote
 
 from .animation import analyze_animation
 from .bundle import BannerBundle, all_text, base_name, ext_of, find_by_name
@@ -64,6 +65,29 @@ def structure_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
             suggestion="Add an index.html at the archive root.",
         ))
 
+    if rule.max_files and len(bundle.files) > rule.max_files:
+        checks.append(Check("package-files:count", "error", "Too many files",
+                            f"{rule.label} accepts up to {rule.max_files} files. Found {len(bundle.files)}."))
+    if rule.file_name_pattern and bundle.source == "zip":
+        invalid = [f.path for f in bundle.files if not rule.file_name_pattern.fullmatch(base_name(f.path))]
+        if invalid:
+            checks.append(Check("package-files:name", "error", "Unsupported file name",
+                                "Use letters, numbers, periods, hyphens and underscores in ZIP file names.",
+                                evidence=", ".join(invalid)))
+    if rule.allowed_extensions:
+        # WebP has a dedicated error with conversion guidance.
+        invalid = [f.path for f in bundle.files if ext_of(f.path) not in rule.allowed_extensions
+                   and not (ext_of(f.path) == "webp" and rule.webp_policy["status"] == "forbidden")]
+        if invalid:
+            checks.append(Check("package-files:type", "error", "Unsupported file type",
+                                f"{rule.label} supports these extensions: {', '.join(rule.allowed_extensions)}.",
+                                evidence=", ".join(invalid)))
+    if rule.require_html_document and bundle.entry_path:
+        html = re.sub(r"<!--[\s\S]*?-->", "", bundle.entry_html)
+        if not all(re.search(p, html, re.I) for p in [r"^\s*<!doctype\s+html\s*>", r"<html\b", r"<body\b"]):
+            checks.append(Check("entry:document", "error", "Incomplete HTML5 document",
+                                "Include <!DOCTYPE html>, <html>, <head> and <body> in the entry file."))
+
     for sf in rule.special_files:
         found = find_by_name(bundle, sf.name)
         checks.append(Check(
@@ -112,6 +136,10 @@ def size_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
         else f"{format_bytes(measured)} uncompressed"
     )
 
+    if limit is None:
+        return [Check("size", "info", "Check download size when served",
+                      f"{rule.label} has no fixed ZIP limit. Measure the {format_bytes(rule.served_limit_bytes)} download limit in a live placement. Archive and extracted sizes cannot establish network transfer.",
+                      evidence=evidence)]
     if measured > limit:
         return [Check(
             id="size", severity="error", title="Exceeds size limit",
@@ -149,7 +177,7 @@ def size_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
     return [Check(
         id="size", severity="pass", title="Within size limit",
         detail=(
-            f"{label} weight is {format_bytes(measured)}, under the "
+            f"{label} weight is {format_bytes(measured)}, within the "
             f"{format_bytes(limit)} limit for {rule.label}."
         ),
         evidence=evidence,
@@ -346,7 +374,7 @@ def _resolve_dimensions(bundle: BannerBundle):
     return None, None
 
 
-def dimensions_validator(bundle: BannerBundle, _rule: NetworkRule) -> List[Check]:
+def dimensions_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
     size, source = _resolve_dimensions(bundle)
 
     if not size:
@@ -358,6 +386,11 @@ def dimensions_validator(bundle: BannerBundle, _rule: NetworkRule) -> List[Check
 
     meta = parse_ad_size(bundle.entry_html)
     if source == "meta" and meta:
+        dimensions = f"{size['width']}x{size['height']}"
+        if rule.supported_sizes and dimensions not in rule.supported_sizes:
+            return [Check("dimensions", "error", "Unsupported display ad size",
+                          f"{dimensions} is outside the standard uploaded display sizes for {rule.label}.",
+                          suggestion=f"Choose a supported size: {', '.join(rule.supported_sizes)}.")]
         name_hint = dimensions_from_name(bundle.entry_path)
         if name_hint and (name_hint["width"] != meta["width"] or name_hint["height"] != meta["height"]):
             return [Check(
@@ -397,9 +430,12 @@ def required_tags_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Che
 
     if rule.require_meta_ad_size:
         present = has_meta_ad_size(html)
+        if rule.require_html_document:
+            head = re.search(r"<head\b[^>]*>([\s\S]*?)</head>", re.sub(r"<!--[\s\S]*?-->", "", html), re.I)
+            present = bool(head and parse_ad_size(head[1]))
         checks.append(Check(
             id="meta-ad-size", severity="pass" if present else "error",
-            title="ad.size meta present" if present else "Missing ad.size meta",
+            title="ad.size meta present" if present else "Missing or invalid ad.size meta",
             detail=(
                 'The required `<meta name="ad.size">` tag is present.'
                 if present
@@ -423,6 +459,8 @@ def required_tags_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Che
             evidence=src,
         ))
 
+    if rule.group == "google":
+        return checks
     banner_click = has_banner_click(html)
     checks.append(Check(
         id="banner-click-element", severity="pass" if banner_click else "warning",
@@ -452,6 +490,11 @@ _FAMILY_LABEL = {
 def click_tag_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
     haystack = _haystack(bundle)
     matches = bool(rule.click.signature.search(haystack))
+    if rule.id == "google_ads":
+        return [Check("click-integration", "warning" if matches else "pass",
+                      "Custom exit detected" if matches else "Google Ads manages clicks",
+                      "Review ExitApi and Tap Area exits. These are unsupported in standard uploaded display ads." if matches else rule.click.suggestion,
+                      suggestion=rule.click.suggestion if matches else None)]
     family = _FAMILY_LABEL.get(rule.click.family, rule.click.family)
 
     return [Check(
@@ -582,8 +625,9 @@ def click_behavior_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Ch
             id="click-zones", severity=_ZONE_SEVERITY[status],
             title=("Click zones are not allowed on this network" if status == "forbidden"
                    else "Click zones bypass the click tag"),
-            detail=_zone_detail(rule),
+            detail=rule.click.suggestion if rule.id == "google_ads" else _zone_detail(rule),
             suggestion=(
+                "Remove separate exits and click zones." if rule.id == "google_ads" else
                 "Remove the click zones and use one banner-wide click through the network click tag."
                 if status == "forbidden" or not mechanism
                 else f"Route each zone through {mechanism}, or remove the zones and use one banner-wide click."
@@ -596,7 +640,7 @@ def click_behavior_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Ch
         checks.append(Check(
             id="click-hardcoded-url", severity="warning",
             title="Click opens a hard-coded URL",
-            detail=(f"The banner opens a fixed URL instead of the {rule.label} click tag, "
+            detail="A fixed destination may bypass Google Ads tracking." if rule.id == "google_ads" else (f"The banner opens a fixed URL instead of the {rule.label} click tag, "
                     "so the network can't override or count the click."),
             suggestion=rule.click.suggestion,
             evidence=hardcoded.group(1),
@@ -619,6 +663,39 @@ def _script_host(entry: str) -> str:
 
 
 def external_url_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
+    if rule.external_urls["mode"] == "google-assets":
+        allowed = re.compile(rule.external_urls["allowedAssetPattern"], re.I)
+        paths = {f.path for f in bundle.files}
+        external, invalid = {}, {}
+        for path, text in all_text(bundle):
+            for token in _asset_references(path, text, static=True):
+                url = token.strip()
+                if not url or re.match(r"^(?:data:|#)", url, re.I):
+                    continue
+                if re.match(r"^(?:https?:)?//", url, re.I):
+                    if not allowed.match(url):
+                        external[url] = True
+                    continue
+                ref = re.split(r"[?#]", url, maxsplit=1)[0]
+                if not ref:
+                    continue
+                try:
+                    decoded = unquote(ref, errors="strict")
+                except UnicodeDecodeError:
+                    decoded = ref
+                local = _resolve_local(path, decoded, reject_escape=True)
+                if (re.match(r"^(?:/|[a-z][\w+.-]*:)", decoded, re.I) or "\\" in decoded
+                        or local is None or (bundle.source == "zip" and local not in paths)):
+                    invalid[f"{path} → {url}"] = True
+        checks = [Check("external-urls", "error" if external else "pass",
+                        "Unsupported external assets" if external else "External asset references checked",
+                        "Bundle assets locally. Google Ads allows Google Fonts and supported Google-hosted jQuery, CreateJS and GreenSock libraries.",
+                        evidence="\n".join(external) or None)]
+        if invalid:
+            checks.append(Check("package-files:reference", "error", "Invalid asset reference",
+                                "Use relative paths from each source file to files inside the ZIP. Match file names and case exactly.",
+                                evidence="\n".join(invalid)))
+        return checks
     expected = {_script_host(s) for s in rule.required_scripts}
 
     hosts = {}  # host -> example url (insertion-ordered)
@@ -669,6 +746,156 @@ def external_url_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Chec
     )]
 
 
+# ---- webp images ------------------------------------------------------------
+
+# Asset contexts only. Keep these probes in sync with src/lib/assetReferences.ts.
+_MARKUP = re.compile(r"<!--[\s\S]*?(?:-->|$)|<(script|style)\b([^>]*)>([\s\S]*?)(?:</\1\s*>|$)|<([a-z][\w:-]*)\b([^<>]*)>", re.I)
+_ATTRIBUTE = re.compile(r"""\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))""")
+_CSS_URL = re.compile(r"""/\*[\s\S]*?(?:\*/|$)|@import\s*["']([^"']+)["']|\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^'")\s]+))""", re.I)
+_JS_LITERAL = re.compile(r"""/\*[\s\S]*?(?:\*/|$)|//[^\r\n]*|(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1""")
+_REMOTE_RE = re.compile(r"^(?:[a-z][a-z\d+.-]*:)?//", re.I)
+_WEBP_DATA_URI_RE = re.compile(r"^data:image/webp[;,]", re.I)
+
+
+def _css_assets(text, include_imports=False):
+    for match in _CSS_URL.finditer(text):
+        url = match[2] or match[3] or match[4] or (match[1] if include_imports else None)
+        if url:
+            yield url
+
+
+def _script_assets(text):
+    for match in _JS_LITERAL.finditer(text):
+        if not match[2] or not re.search("webp", match[2], re.I):
+            continue
+        literal = match[2].replace("\\/", "/")
+        if re.search(r"\burl\(", literal, re.I):
+            yield from _css_assets(literal)
+        elif not re.search(r"\s", literal):
+            yield literal
+
+
+def _asset_references(path, text, static=False):
+    if not static and not re.search("webp", text, re.I):
+        return
+    ext = ext_of(path)
+    if ext == "css":
+        yield from _css_assets(text, static)
+    elif ext in ("js", "mjs", "json"):
+        if not static:
+            yield from _script_assets(text)
+    elif ext in ("html", "htm", "svg", "xml"):
+        for match in _MARKUP.finditer(text):
+            block, block_attrs, body, tag, attrs = match.groups()
+            if block:
+                if block.lower() == "style":
+                    yield from _css_assets(body, static)
+                elif not static:
+                    yield from _script_assets(body)
+                if not static:
+                    continue
+                tag, attrs = block, block_attrs
+            if not tag:
+                continue
+            tag = tag.lower()
+            for attr in _ATTRIBUTE.finditer(attrs):
+                name = attr[1].lower()
+                value = attr[2] or attr[3] or attr[4] or ""
+                if name == "style":
+                    yield from _css_assets(value, static)
+                elif ((name == "srcset" and tag in ("img", "source"))
+                      or (static and tag == "link" and name == "imagesrcset")):
+                    for entry in re.finditer(r"(?:^|,)\s*(data:[^,\s]*,[^\s,]*|[^\s,]+)", value, re.I):
+                        yield entry[1]
+                elif ((name == "src" and tag in ("img", "source", "input"))
+                      or (static and name == "src" and tag in ("script", "iframe", "audio", "video", "embed", "track"))
+                      or (static and name == "data" and tag == "object")
+                      or (static and name in ("href", "xlink:href") and tag in ("link", "use", "script"))
+                      or (name == "poster" and tag == "video")
+                      or (name in ("href", "xlink:href") and tag == "image")):
+                    yield value
+
+
+_WEBP_SEVERITY = {"allowed": "pass", "forbidden": "error", "silent": "warning", "unknown": "warning"}
+
+_WEBP_CONVERT = "Convert WebP images to PNG (with transparency) or JPEG (opaque) before uploading."
+
+
+def _webp_ref_path(token: str) -> Optional[str]:
+    ref = re.split(r"[?#]", token.strip(), maxsplit=1)[0]
+    if not ref.lower().endswith(".webp") or ref.lower().startswith("data:"):
+        return None
+    if _REMOTE_RE.match(ref) and ref.find("/", ref.find("//") + 2) == -1:
+        return None
+    return ref
+
+
+def _resolve_local(from_path: str, ref: str, reject_escape=False) -> Optional[str]:
+    """`ref` resolved against the directory of `from_path`, as a bundle path."""
+    parts = [] if ref.startswith("/") else from_path.split("/")[:-1]
+    for seg in ref.split("/"):
+        if seg in ("", "."):
+            continue
+        if seg == "..":
+            if parts:
+                parts.pop()
+            elif reject_escape:
+                return None
+        else:
+            parts.append(seg)
+    return "/".join(parts)
+
+
+def find_webp_images(bundle: BannerBundle) -> List[str]:
+    """Every WebP image in the bundle: `.webp` files, references, and inline data
+    URIs. Listed by bundle path (or URL) so same-named files in different folders
+    stay separate; a reference to a bundled file is reported once, as that file."""
+    files = {f.path.lower(): f.path for f in bundle.files if ext_of(f.path) == "webp"}
+    found = set(files.values())
+    for path, text in all_text(bundle):
+        for token in _asset_references(path, text):
+            if _WEBP_DATA_URI_RE.match(token.strip()):
+                found.add("data:image/webp (inline)")
+                continue
+            ref = _webp_ref_path(token)
+            if not ref:
+                continue
+            if _REMOTE_RE.match(ref):
+                found.add(ref)
+            else:
+                local = _resolve_local(path, ref) or ref
+                found.add(files.get(local.lower(), local))
+    return sorted(found)
+
+
+def _webp_status_detail(rule: NetworkRule) -> str:
+    status = rule.webp_policy["status"]
+    if status == "allowed":
+        return f"{rule.label} accepts WebP images in HTML5 banners."
+    if status == "forbidden":
+        return f"{rule.label}'s list of accepted file types does not include WebP, so the upload may be rejected."
+    if status == "silent":
+        return f"{rule.label}'s spec does not say whether WebP is accepted."
+    return f"WebP support in uploaded HTML5 ZIPs is unconfirmed for {rule.label}. Check the placement requirements."
+
+
+def webp_validator(bundle: BannerBundle, rule: NetworkRule) -> List[Check]:
+    images = find_webp_images(bundle)
+    if not images:
+        return [Check(id="webp-images", severity="pass", title="No WebP images", detail="The banner uses no WebP images.")]
+    severity = _WEBP_SEVERITY[rule.webp_policy["status"]]
+    listed = ", ".join(images[:5]) + (f", +{len(images) - 5} more" if len(images) > 5 else "")
+    plural = "" if len(images) == 1 else "s"
+    return [Check(
+        id="webp-images",
+        severity=severity,
+        title="WebP images accepted" if severity == "pass" else "WebP images",
+        detail=f"Found {len(images)} WebP image{plural}. {_webp_status_detail(rule)}",
+        suggestion=None if severity == "pass" else _WEBP_CONVERT,
+        evidence=listed,
+    )]
+
+
 # ---- registry ---------------------------------------------------------------
 
 # Order here is the display order in the report.
@@ -681,6 +908,7 @@ _VALIDATORS = [
     click_tag_validator,
     click_behavior_validator,
     external_url_validator,
+    webp_validator,
 ]
 
 

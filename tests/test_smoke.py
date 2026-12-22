@@ -43,3 +43,25 @@ def test_fix_strips_urls(zip_sample, tmp_path):
     fixed = bundle_from_zip_bytes(data, len(data))
     ext = next(c for c in validate(fixed, get_network("amazon_2dsp")).checks if c.id == "external-urls")
     assert ext.severity != "error"
+
+
+def test_google_ads_zip_assets(tmp_path):
+    from zipfile import ZipFile
+
+    path = tmp_path / "banner.zip"
+    for body, asset, expected in [
+        ('<img src="a.gif">', "a.gif", []),
+        ('<img src="pic!.gif">', "pic!.gif", ["package-files:name"]),
+        ('<img src="/a.gif">', "a.gif", ["package-files:reference"]),
+        ('<img src="missing.gif">', "a.gif", ["package-files:reference"]),
+        ('<img srcset="a.gif 1x, https://cdn.example.org/b.gif 2x">', "a.gif", ["external-urls"]),
+    ]:
+        html = ('<!doctype html><html><head><meta name="ad.size" content="width=300,height=250">'
+                f'</head><body>{body}</body></html>')
+        with ZipFile(path, "w") as archive:
+            archive.writestr("index.html", html.ljust(200 * 1024))
+            archive.writestr(asset, b"GIF89a")
+        code, out = run_cli([str(path), "--network", "google_ads", "--json"])
+        report = json.loads(out)["reports"][0]
+        assert code == (1 if expected else 0)
+        assert [c["id"] for c in report["checks"] if c["severity"] == "error"] == expected

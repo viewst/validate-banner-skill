@@ -12989,6 +12989,7 @@ var SIZE = {
   KB150: 153600,
   KB200: 204800,
   KB450: 460800,
+  KB750: 768e3,
   MB2: 2097152
 };
 var VST_9995_SOURCE = "Internal investigation: VST-9995 (HTML5 animation duration limits)";
@@ -13017,7 +13018,7 @@ var ANIMATION_POLICIES = {
     maxAnimationDurationMs: 3e4,
     mustStopAfterLimit: true,
     policyStatus: "confirmed",
-    source: "https://support.google.com/google-ads/answer/1722096?hl=en"
+    source: "https://support.google.com/adspolicy/answer/176108?hl=en"
   },
   mytarget: UNKNOWN_ANIMATION_POLICY,
   rambler: UNKNOWN_ANIMATION_POLICY,
@@ -13073,6 +13074,12 @@ var ANIMATION_POLICIES = {
     mustStopAfterLimit: true,
     policyStatus: "confirmed",
     source: "https://help.quantcast.com/v1/docs/creative-specifications-display"
+  },
+  // The full StackAdapt HTML5 spec needs an Academy account; the public page
+  // gives no animation limit.
+  stackadapt: {
+    policyStatus: "unknown",
+    source: "https://www.stackadapt.com/display-advertising"
   }
 };
 var UNKNOWN_CLICK_ZONE_POLICY = {
@@ -13155,6 +13162,78 @@ var CLICK_ZONE_POLICIES = {
     source: "https://learn.microsoft.com/en-us/xandr/invest/html5-creative-guidelines-and-specifications"
   }
 };
+var WEBP_SOURCES = {
+  yahoo: "https://dsp.adspecs.yahooinc.com/pages/policies-guidelines/html5-guidelines",
+  amazon: "https://advertising.amazon.com/resources/ad-policy/technical-guidelines",
+  adfox: "https://yandex.com/support/adfox/ru/banners/specs/banner-html5",
+  xandr: "https://learn.microsoft.com/en-us/xandr/invest/html5-creative-guidelines-and-specifications"
+};
+var WEBP_POLICIES = {
+  yahoo_ad_tech: { status: "allowed", source: WEBP_SOURCES.yahoo },
+  // Verizon Media's ad tech became Yahoo Ad Tech; same spec.
+  verizon: { status: "allowed", source: WEBP_SOURCES.yahoo },
+  // Amazon encourages WebP where supported, without confirming ZIP acceptance.
+  // This validator checks uploaded ZIPs, a narrower scope than general export guidance.
+  amazon_dsp: { status: "unknown", source: WEBP_SOURCES.amazon },
+  amazon_2dsp: { status: "unknown", source: WEBP_SOURCES.amazon },
+  google_ads: {
+    status: "forbidden",
+    source: "https://support.google.com/google-ads/answer/1722096?hl=en"
+  },
+  google_campaign_manager: {
+    status: "forbidden",
+    source: "https://support.google.com/campaignmanager/answer/3145300?hl=en"
+  },
+  google_video_360: {
+    status: "forbidden",
+    source: "https://support.google.com/displayvideo/answer/10261241?hl=en"
+  },
+  trade_desk: {
+    status: "forbidden",
+    source: "https://www.thetradedesk.com/assets/global/documents/Creative_Specifications-en.pdf"
+  },
+  choozle: {
+    status: "forbidden",
+    source: "https://help.choozle.com/uploading-and-managing-html5-assets"
+  },
+  smartadserver: {
+    status: "forbidden",
+    source: "https://help.equativ.com/creative-specifications/html5-creative-specifications"
+  },
+  stroer: {
+    status: "forbidden",
+    source: "Str\xF6er technical specifications, HTML5 (stroeerdigitalgroup.atlassian.net, _techSpecs_html5_german)"
+  },
+  "yandex.direct": {
+    status: "forbidden",
+    source: "https://yandex.ru/support/direct/ru/products-cpm-campaign/requirements"
+  },
+  adfox: { status: "forbidden", source: WEBP_SOURCES.adfox },
+  // Yandex display inventory is trafficked through Adfox.
+  "yandex.display": { status: "forbidden", source: WEBP_SOURCES.adfox },
+  mytarget: {
+    status: "forbidden",
+    source: "https://ads.vk.ru/en/help/general/branding_ads/branding_html5"
+  },
+  xandr: { status: "silent", source: WEBP_SOURCES.xandr },
+  xandr_invest: { status: "silent", source: WEBP_SOURCES.xandr },
+  adroll: {
+    status: "silent",
+    source: "https://help.adroll.com/hc/en-us/articles/360030386192-Animated-HTML5-Web-Ads-Format-Guidelines"
+  },
+  quantcast: {
+    status: "silent",
+    source: "https://help.quantcast.com/docs/creative-specifications-display"
+  },
+  delta_projects: { status: "silent", source: "https://docs.deltaprojects.com/html5/" },
+  rambler: { status: "silent", source: "https://tt.sberseller.ru/web/desktop/240x400/" },
+  adriver: { status: "silent", source: "https://www.adriver.ru/doc/ban/requirements/" },
+  beeswax: { status: "silent", source: "https://hub.freewheel.tv/x/O4Yuk" }
+};
+var UNKNOWN_WEBP_POLICY = {
+  status: "unknown",
+  source: "No public specification found (VST-10250)"
+};
 var AMAZON_WHITELIST = [
   "adkit-advertising.amazon",
   // required Amazon DSP SDK loader
@@ -13193,6 +13272,7 @@ function standardNetwork(partial) {
     requiredScripts: [],
     click: STANDARD_CLICK,
     clickZonePolicy: CLICK_ZONE_POLICIES[partial.id] ?? UNKNOWN_CLICK_ZONE_POLICY,
+    webpPolicy: WEBP_POLICIES[partial.id] ?? UNKNOWN_WEBP_POLICY,
     specialFiles: [],
     externalUrls: allowExternal,
     disableClickUrlChange: false,
@@ -13212,16 +13292,64 @@ var NETWORKS = [
     id: "google_ads",
     label: "Google Ads",
     group: "google",
-    notes: "Standard clickTag. GSAP is bundled (internal) rather than via CDN."
+    // Uploaded HTML5 display ads. Dynamic remarketing uses different exit rules.
+    packageSource: "https://support.google.com/google-ads/answer/1722096?hl=en",
+    sizeLimitBytes: 600 * 1024,
+    maxFiles: 40,
+    fileNamePattern: /^[A-Za-z0-9._-]+$/,
+    allowedExtensions: "html css js gif png jpg jpeg svg".split(" "),
+    supportedSizes: [
+      "200x200",
+      "240x400",
+      "250x250",
+      "250x360",
+      "300x250",
+      "336x280",
+      "580x400",
+      "120x600",
+      "160x600",
+      "300x600",
+      "300x1050",
+      "468x60",
+      "728x90",
+      "930x180",
+      "970x90",
+      "970x250",
+      "980x120",
+      "300x50",
+      "320x50",
+      "320x100"
+    ],
+    requireHtmlDocument: true,
+    externalUrls: {
+      mode: "google-assets",
+      allowedAssetPattern: String.raw`^(?:https:)?//(?:fonts\.googleapis\.com/(?:css2?|icon)(?:\?|$)|fonts\.gstatic\.com/s/|ajax\.googleapis\.com/ajax/libs/jquery/[\d.]+/jquery(?:\.min)?\.js(?:[?#]|$)|s0\.2mdn\.net/ads/studio/cached_libs/(?:createjs|tweenjs|easeljs|preloadjs|soundjs|tweenlite|tweenmax|timelinelite|timelinemax|cssplugin|easepack|gsap)(?:[_-][\w.-]+)?\.js(?:[?#]|$))`
+    },
+    click: {
+      family: "none",
+      signature: /(?:ExitApi\s*\.\s*exit\s*\(|<gwd-taparea\b)/i,
+      suggestion: "Google Ads handles the whole ad click. Set the final URL in Google Ads. Standard uploaded display ads need no clickTag or custom exits."
+    },
+    notes: "For uploaded HTML5 display ads. Dynamic remarketing and other formats have separate requirements."
   }),
   standardNetwork({
     id: "google_campaign_manager",
     label: "Google Campaign Manager",
+    packageSource: CLICK_ZONE_POLICIES.google_campaign_manager.source,
+    sizeLimitBytes: 10 * 1024 * 1024,
+    maxFiles: 100,
+    allowedExtensions: "html htm js css jpg jpeg gif png json xml svg eot otf ttf woff woff2".split(" "),
+    requireMetaAdSize: false,
     group: "google"
   }),
   standardNetwork({
     id: "google_video_360",
     label: "Google Display & Video 360",
+    packageSource: ANIMATION_POLICIES.google_video_360.source,
+    sizeLimitBytes: null,
+    servedLimitBytes: 5 * 1024 * 1024,
+    maxFiles: 100,
+    allowedExtensions: "html htm css js jpg jpeg gif png svg dfont eot otf tte ttf woff woff2".split(" "),
     group: "google"
   }),
   // ---- Yandex ---------------------------------------------------------------
@@ -13411,6 +13539,15 @@ var NETWORKS = [
     sizeLimitBytes: SIZE.KB450
   }),
   standardNetwork({
+    id: "stackadapt",
+    label: "StackAdapt",
+    group: "dsp",
+    // Public limit is 750 KB ("HTML5 tags also supported"). The page does not
+    // say whether it is the ZIP size, and the full spec needs an Academy account.
+    sizeLimitBytes: SIZE.KB750,
+    notes: "Public spec gives only the 750 KB limit; standard clickTag is assumed until the full StackAdapt spec is confirmed."
+  }),
+  standardNetwork({
     id: "beeswax",
     label: "Beeswax",
     group: "dsp",
@@ -13518,7 +13655,9 @@ function assertZipWithinLimits(uncompressedSizes) {
 // src/lib/input/zipAdapter.ts
 var JUNK = (path) => path.startsWith("__MACOSX/") || path.endsWith("/.DS_Store") || path.endsWith(".DS_Store") || path.includes("/.git/");
 function declaredSize(entry) {
-  const size = entry._data?.uncompressedSize;
+  const data = entry._data;
+  if (data instanceof Promise) return 0;
+  const size = data?.uncompressedSize;
   if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
     throw new ZipLimitError("ZIP rejected: entry sizes could not be read.");
   }
@@ -13748,6 +13887,7 @@ function hasCompressibleImages(bundle) {
 }
 async function compressToFit(bundle, rule, deps = defaultDeps) {
   const limit = rule.sizeLimitBytes;
+  if (limit === null) throw new Error("This network has no fixed ZIP limit to target.");
   const beforeBytes = (await deps.pack(bundle)).size;
   const skipped = bundle.files.filter((f) => !f.isText && extOf(f.path) === "gif").map((f) => ({ path: f.path, reason: "animated GIF can't be auto-compressed" }));
   const hasTargets = bundle.files.some((f) => !f.isText && f.blob && rasterFormat(f.path));
@@ -14708,8 +14848,8 @@ function clickBehaviorValidator(bundle, rule) {
       id: "click-zones",
       severity: ZONE_SEVERITY[status],
       title: status === "forbidden" ? "Click zones are not allowed on this network" : "Click zones bypass the click tag",
-      detail: zoneDetail(rule),
-      suggestion: status === "forbidden" || !mechanism ? "Remove the click zones and use one banner-wide click through the network click tag." : `Route each zone through ${mechanism}, or remove the zones and use one banner-wide click.`,
+      detail: rule.id === "google_ads" ? rule.click.suggestion : zoneDetail(rule),
+      suggestion: rule.id === "google_ads" ? "Remove separate exits and click zones." : status === "forbidden" || !mechanism ? "Remove the click zones and use one banner-wide click through the network click tag." : `Route each zone through ${mechanism}, or remove the zones and use one banner-wide click.`,
       evidence: source
     });
   }
@@ -14719,7 +14859,7 @@ function clickBehaviorValidator(bundle, rule) {
       id: "click-hardcoded-url",
       severity: "warning",
       title: "Click opens a hard-coded URL",
-      detail: `The banner opens a fixed URL instead of the ${rule.label} click tag, so the network can't override or count the click.`,
+      detail: rule.id === "google_ads" ? "A fixed destination may bypass Google Ads tracking." : `The banner opens a fixed URL instead of the ${rule.label} click tag, so the network can't override or count the click.`,
       suggestion: rule.click.suggestion,
       evidence: hardcoded[1]
     });
@@ -14738,6 +14878,15 @@ var FAMILY_LABEL = {
 function clickTagValidator(bundle, rule) {
   const haystack = allText(bundle).map((f) => f.text).join("\n");
   const matches = rule.click.signature.test(haystack);
+  if (rule.id === "google_ads") {
+    return [{
+      id: "click-integration",
+      severity: matches ? "warning" : "pass",
+      title: matches ? "Custom exit detected" : "Google Ads manages clicks",
+      detail: matches ? "Review ExitApi and Tap Area exits. These are unsupported in standard uploaded display ads." : rule.click.suggestion,
+      suggestion: matches ? rule.click.suggestion : void 0
+    }];
+  }
   const family = FAMILY_LABEL[rule.click.family] ?? rule.click.family;
   return [
     {
@@ -14761,7 +14910,7 @@ function resolveDimensions(bundle) {
   if (fromCss) return { size: fromCss, source: "css" };
   return { size: null, source: null };
 }
-function dimensionsValidator(bundle, _rule) {
+function dimensionsValidator(bundle, rule) {
   const { size, source } = resolveDimensions(bundle);
   if (!size) {
     return [
@@ -14776,6 +14925,16 @@ function dimensionsValidator(bundle, _rule) {
   }
   const meta = parseAdSize(bundle.entryHtml);
   if (source === "meta" && meta) {
+    const dimensions = `${size.width}x${size.height}`;
+    if (rule.supportedSizes && !rule.supportedSizes.includes(dimensions)) {
+      return [{
+        id: "dimensions",
+        severity: "error",
+        title: "Unsupported display ad size",
+        detail: `${dimensions} is outside the standard uploaded display sizes for ${rule.label}.`,
+        suggestion: `Choose a supported size: ${rule.supportedSizes.join(", ")}.`
+      }];
+    }
     const nameHint = dimensionsFromName(bundle.entryPath);
     if (nameHint && (nameHint.width !== meta.width || nameHint.height !== meta.height)) {
       return [
@@ -14802,6 +14961,75 @@ function dimensionsValidator(bundle, _rule) {
   ];
 }
 
+// src/lib/assetReferences.ts
+var MARKUP = /<!--[\s\S]*?(?:-->|$)|<(script|style)\b([^>]*)>([\s\S]*?)(?:<\/\1\s*>|$)|<([a-z][\w:-]*)\b([^<>]*)>/gi;
+var ATTRIBUTE = /\s([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/g;
+var CSS_URL = /\/\*[\s\S]*?(?:\*\/|$)|@import\s*["']([^"']+)["']|\burl\(\s*(?:"([^"]*)"|'([^']*)'|([^'")\s]+))/gi;
+var JS_LITERAL = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\r\n]*|(["'`])((?:\\[\s\S]|(?!\1)[^\\])*)\1/g;
+function* cssAssets(text, includeImports = false) {
+  for (const [, imported, double, single, raw] of text.matchAll(CSS_URL)) {
+    const url = double ?? single ?? raw ?? (includeImports ? imported : void 0);
+    if (url) yield url;
+  }
+}
+function* scriptAssets(text) {
+  for (const [, , value] of text.matchAll(JS_LITERAL)) {
+    if (!value || !/webp/i.test(value)) continue;
+    const literal = value.replace(/\\\//g, "/");
+    if (/\burl\(/i.test(literal)) yield* cssAssets(literal);
+    else if (!/\s/.test(literal)) yield literal;
+  }
+}
+function* assetReferences(path, text, mode) {
+  const loads = mode === "static";
+  if (!loads && !/webp/i.test(text)) return;
+  switch (extOf(path)) {
+    case "css":
+      return yield* cssAssets(text, loads);
+    case "js":
+    case "mjs":
+    case "json":
+      if (!loads) yield* scriptAssets(text);
+      return;
+    case "html":
+    case "htm":
+    case "svg":
+    case "xml":
+      break;
+    default:
+      return;
+  }
+  for (const [, block, blockAttrs, body, element, attributes2] of text.matchAll(MARKUP)) {
+    const tag = (block ?? element)?.toLowerCase();
+    if (!tag) continue;
+    if (block) {
+      if (tag === "style") yield* cssAssets(body, loads);
+      else if (!loads) yield* scriptAssets(body);
+      if (!loads) continue;
+    }
+    const attrs = blockAttrs ?? attributes2;
+    for (const [, key, double, single, raw] of attrs.matchAll(ATTRIBUTE)) {
+      const value = double ?? single ?? raw;
+      const name = key.toLowerCase();
+      if (name === "style") yield* cssAssets(value, loads);
+      else if (name === "srcset" && /^(img|source)$/.test(tag) || loads && tag === "link" && name === "imagesrcset") {
+        for (const [, url] of value.matchAll(/(?:^|,)\s*(data:[^,\s]*,[^\s,]*|[^\s,]+)/gi)) yield url;
+      } else if (name === "src" && /^(img|source|input)$/.test(tag) || loads && name === "src" && /^(script|iframe|audio|video|embed|track)$/.test(tag) || loads && name === "data" && tag === "object" || loads && /^(xlink:)?href$/.test(name) && /^(link|use|script)$/.test(tag) || name === "poster" && /^video$/i.test(tag) || /^(xlink:)?href$/.test(name) && /^image$/i.test(tag)) yield value;
+    }
+  }
+}
+function resolveLocal(fromPath, ref, rejectEscape = false) {
+  const parts = ref.startsWith("/") ? [] : fromPath.split("/").slice(0, -1);
+  for (const seg of ref.split("/")) {
+    if (seg === "" || seg === ".") continue;
+    if (seg === "..") {
+      if (rejectEscape && !parts.length) return null;
+      parts.pop();
+    } else parts.push(seg);
+  }
+  return parts.join("/");
+}
+
 // src/validators/externalUrl.ts
 var INERT_HOSTS2 = /* @__PURE__ */ new Set(["w3.org", "www.w3.org", "schema.org", "www.schema.org"]);
 function hostMatches2(host, entry) {
@@ -14811,6 +15039,49 @@ function scriptHost2(entry) {
   return entry.split("/")[0].toLowerCase();
 }
 function externalUrlValidator(bundle, rule) {
+  if (rule.externalUrls.mode === "google-assets") {
+    const allowed = new RegExp(rule.externalUrls.allowedAssetPattern, "i");
+    const paths = new Set(bundle.files.map((file) => file.path));
+    const external = /* @__PURE__ */ new Set();
+    const invalid = /* @__PURE__ */ new Set();
+    for (const { path, text } of allText(bundle)) {
+      for (const token of assetReferences(path, text, "static")) {
+        const url = token.trim();
+        if (!url || /^(?:data:|#)/i.test(url)) continue;
+        if (/^(?:https?:)?\/\//i.test(url)) {
+          if (!allowed.test(url)) external.add(url);
+          continue;
+        }
+        const ref = url.split(/[?#]/, 1)[0];
+        if (!ref) continue;
+        let decoded;
+        try {
+          decoded = decodeURIComponent(ref);
+        } catch {
+          decoded = ref;
+        }
+        const local = resolveLocal(path, decoded, true);
+        if (/^(?:\/|[a-z][\w+.-]*:)/i.test(decoded) || decoded.includes("\\") || local === null || bundle.source === "zip" && !paths.has(local)) {
+          invalid.add(path + " \u2192 " + url);
+        }
+      }
+    }
+    const checks = [{
+      id: "external-urls",
+      severity: external.size ? "error" : "pass",
+      title: external.size ? "Unsupported external assets" : "External asset references checked",
+      detail: "Bundle assets locally. Google Ads allows Google Fonts and supported Google-hosted jQuery, CreateJS and GreenSock libraries.",
+      evidence: external.size ? [...external].join("\n") : void 0
+    }];
+    if (invalid.size) checks.push({
+      id: "package-files:reference",
+      severity: "error",
+      title: "Invalid asset reference",
+      detail: "Use relative paths from each source file to files inside the ZIP. Match file names and case exactly.",
+      evidence: [...invalid].join("\n")
+    });
+    return checks;
+  }
   const expected = new Set(rule.requiredScripts.map(scriptHost2));
   const hosts = /* @__PURE__ */ new Map();
   for (const { text } of allText(bundle)) {
@@ -14874,11 +15145,11 @@ function requiredTagsValidator(bundle, rule) {
   const html = bundle.entryHtml;
   const haystack = allText(bundle).map((f) => f.text).join("\n");
   if (rule.requireMetaAdSize) {
-    const present = hasMetaAdSize(html);
+    const present = rule.requireHtmlDocument ? !!parseAdSize(/<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(html.replace(/<!--[\s\S]*?-->/g, ""))?.[1] ?? "") : hasMetaAdSize(html);
     checks.push({
       id: "meta-ad-size",
       severity: present ? "pass" : "error",
-      title: present ? "ad.size meta present" : "Missing ad.size meta",
+      title: present ? "ad.size meta present" : "Missing or invalid ad.size meta",
       detail: present ? 'The required `<meta name="ad.size">` tag is present.' : 'Networks read the creative size from `<meta name="ad.size" content="width=W,height=H">`.',
       suggestion: present ? void 0 : 'Add `<meta name="ad.size" content="width=300,height=250">` in the <head>.'
     });
@@ -14894,6 +15165,7 @@ function requiredTagsValidator(bundle, rule) {
       evidence: src
     });
   }
+  if (rule.group === "google") return checks;
   const bannerClick = hasBannerClick(html);
   checks.push({
     id: "banner-click-element",
@@ -14911,6 +15183,15 @@ function sizeValidator(bundle, rule) {
   const measured = bundle.zippedBytes ?? bundle.totalBytes;
   const label = bundle.zippedBytes != null ? "Zipped" : "Total";
   const evidence2 = bundle.zippedBytes != null ? `${formatBytes(measured)} zipped \xB7 ${formatBytes(bundle.totalBytes)} uncompressed` : `${formatBytes(measured)} uncompressed`;
+  if (limit === null) {
+    return [{
+      id: "size",
+      severity: "info",
+      title: "Check download size when served",
+      detail: rule.servedLimitBytes ? `${rule.label} has no fixed ZIP limit. Measure the ${formatBytes(rule.servedLimitBytes)} download limit in a live placement. Archive and extracted sizes cannot establish network transfer.` : `${rule.label} has no fixed ZIP limit.`,
+      evidence: evidence2
+    }];
+  }
   if (measured > limit) {
     return [
       {
@@ -14945,7 +15226,7 @@ function sizeValidator(bundle, rule) {
       id: "size",
       severity: "pass",
       title: "Within size limit",
-      detail: `${label} weight is ${formatBytes(measured)}, under the ${formatBytes(limit)} limit for ${rule.label}.`,
+      detail: `${label} weight is ${formatBytes(measured)}, within the ${formatBytes(limit)} limit for ${rule.label}.`,
       evidence: evidence2
     }
   ];
@@ -14969,6 +15250,50 @@ function structureValidator(bundle, rule) {
       detail: "The banner must contain an index.html (or another .html) as its entry point.",
       suggestion: "Add an index.html at the archive root."
     });
+  }
+  if (rule.maxFiles && bundle.files.length > rule.maxFiles) {
+    checks.push({
+      id: "package-files:count",
+      severity: "error",
+      title: "Too many files",
+      detail: `${rule.label} accepts up to ${rule.maxFiles} files. Found ${bundle.files.length}.`
+    });
+  }
+  const pattern = rule.fileNamePattern;
+  if (pattern && bundle.source === "zip") {
+    const invalid = bundle.files.filter((file) => !pattern.test(baseName(file.path)));
+    if (invalid.length) checks.push({
+      id: "package-files:name",
+      severity: "error",
+      title: "Unsupported file name",
+      detail: "Use letters, numbers, periods, hyphens and underscores in ZIP file names.",
+      evidence: invalid.map((file) => file.path).join(", ")
+    });
+  }
+  const extensions = rule.allowedExtensions;
+  if (extensions) {
+    const invalid = bundle.files.filter((file) => {
+      const ext = extOf(file.path);
+      return !extensions.includes(ext) && !(ext === "webp" && rule.webpPolicy.status === "forbidden");
+    });
+    if (invalid.length) checks.push({
+      id: "package-files:type",
+      severity: "error",
+      title: "Unsupported file type",
+      detail: `${rule.label} supports these extensions: ${extensions.join(", ")}.`,
+      evidence: invalid.map((file) => file.path).join(", ")
+    });
+  }
+  if (rule.requireHtmlDocument && bundle.entryPath) {
+    const html = bundle.entryHtml.replace(/<!--[\s\S]*?-->/g, "");
+    if (!/^\s*<!doctype\s+html\s*>/i.test(html) || !/<html\b/i.test(html) || !/<body\b/i.test(html)) {
+      checks.push({
+        id: "entry:document",
+        severity: "error",
+        title: "Incomplete HTML5 document",
+        detail: "Include <!DOCTYPE html>, <html>, <head> and <body> in the entry file."
+      });
+    }
   }
   for (const sf of rule.specialFiles) {
     const found = findByName(bundle, sf.name);
@@ -15002,6 +15327,75 @@ function structureValidator(bundle, rule) {
   return checks;
 }
 
+// src/validators/webp.ts
+var REMOTE_RE = /^(?:[a-z][a-z\d+.-]*:)?\/\//i;
+var WEBP_DATA_URI_RE = /^data:image\/webp[;,]/i;
+var SEVERITY = {
+  allowed: "pass",
+  forbidden: "error",
+  silent: "warning",
+  unknown: "warning"
+};
+var CONVERT = "Convert WebP images to PNG (with transparency) or JPEG (opaque) before uploading.";
+function webpRefPath(token) {
+  const ref = token.trim().split(/[?#]/, 1)[0];
+  if (!/\.webp$/i.test(ref) || /^data:/i.test(ref)) return null;
+  if (REMOTE_RE.test(ref) && ref.indexOf("/", ref.indexOf("//") + 2) === -1) return null;
+  return ref;
+}
+function findWebpImages(bundle) {
+  const files = /* @__PURE__ */ new Map();
+  for (const f of bundle.files) {
+    if (extOf(f.path) === "webp") files.set(f.path.toLowerCase(), f.path);
+  }
+  const found = new Set(files.values());
+  for (const { path, text } of allText(bundle)) {
+    for (const token of assetReferences(path, text, "webp")) {
+      if (WEBP_DATA_URI_RE.test(token.trim())) {
+        found.add("data:image/webp (inline)");
+        continue;
+      }
+      const ref = webpRefPath(token);
+      if (!ref) continue;
+      if (REMOTE_RE.test(ref)) {
+        found.add(ref);
+      } else {
+        const local = resolveLocal(path, ref) ?? ref;
+        found.add(files.get(local.toLowerCase()) ?? local);
+      }
+    }
+  }
+  return [...found].sort();
+}
+function statusDetail(rule) {
+  switch (rule.webpPolicy.status) {
+    case "allowed":
+      return `${rule.label} accepts WebP images in HTML5 banners.`;
+    case "forbidden":
+      return `${rule.label}'s list of accepted file types does not include WebP, so the upload may be rejected.`;
+    case "silent":
+      return `${rule.label}'s spec does not say whether WebP is accepted.`;
+    case "unknown":
+      return `WebP support in uploaded HTML5 ZIPs is unconfirmed for ${rule.label}. Check the placement requirements.`;
+  }
+}
+function webpValidator(bundle, rule) {
+  const images = findWebpImages(bundle);
+  if (images.length === 0) {
+    return [{ id: "webp-images", severity: "pass", title: "No WebP images", detail: "The banner uses no WebP images." }];
+  }
+  const severity = SEVERITY[rule.webpPolicy.status];
+  const list = images.slice(0, 5).join(", ") + (images.length > 5 ? `, +${images.length - 5} more` : "");
+  return [{
+    id: "webp-images",
+    severity,
+    title: severity === "pass" ? "WebP images accepted" : "WebP images",
+    detail: `Found ${images.length} WebP image${images.length === 1 ? "" : "s"}. ${statusDetail(rule)}`,
+    suggestion: severity === "pass" ? void 0 : CONVERT,
+    evidence: list
+  }];
+}
+
 // src/validators/registry.ts
 var VALIDATORS = [
   structureValidator,
@@ -15011,7 +15405,8 @@ var VALIDATORS = [
   requiredTagsValidator,
   clickTagValidator,
   clickBehaviorValidator,
-  externalUrlValidator
+  externalUrlValidator,
+  webpValidator
 ];
 function worst(checks) {
   if (checks.some((c) => c.severity === "error")) return "error";

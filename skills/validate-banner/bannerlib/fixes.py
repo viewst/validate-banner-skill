@@ -199,6 +199,8 @@ def compress_to_fit(
     """Binary-search the highest effort t whose repacked archive fits the limit.
     Port of compressToFit.ts (7 iterations, keep-smaller-of-original-vs-encoded)."""
     limit = rule.size_limit_bytes
+    if limit is None:
+        raise ValueError("This network has no fixed ZIP limit to target.")
     before_bytes = len(pack(bundle))
 
     skipped = [
