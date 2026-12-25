@@ -32,12 +32,19 @@ class NetworkRule:
     id: str
     label: str
     group: str
-    size_limit_bytes: int
+    size_limit_bytes: Optional[int]
+    served_limit_bytes: Optional[int]
+    max_files: Optional[int]
+    file_name_pattern: Optional[re.Pattern]
+    allowed_extensions: List[str]
+    supported_sizes: List[str]
+    require_html_document: bool
     animation_policy: dict
     require_meta_ad_size: bool
     required_scripts: List[str]
     click: ClickIntegration
     click_zone_policy: dict  # {"status": ..., "mechanism"?: ..., "source": ...}
+    webp_policy: dict  # {"status": "allowed"|"forbidden"|"silent"|"unknown", "source": ...}
     special_files: List[SpecialFile]
     external_urls: dict  # {"mode":"allow"} | {"mode":"whitelist","allow":[...],"sdkRequired":?}
     disable_click_url_change: bool
@@ -70,6 +77,12 @@ def _parse_rule(n: dict) -> NetworkRule:
         label=n["label"],
         group=n["group"],
         size_limit_bytes=n["sizeLimitBytes"],
+        served_limit_bytes=n.get("servedLimitBytes"),
+        max_files=n.get("maxFiles"),
+        file_name_pattern=_compile_regex(n["fileNamePattern"]) if "fileNamePattern" in n else None,
+        allowed_extensions=n.get("allowedExtensions", []),
+        supported_sizes=n.get("supportedSizes", []),
+        require_html_document=n.get("requireHtmlDocument", False),
         animation_policy=n["animationPolicy"],
         require_meta_ad_size=n["requireMetaAdSize"],
         required_scripts=list(n["requiredScripts"]),
@@ -80,6 +93,7 @@ def _parse_rule(n: dict) -> NetworkRule:
             signature_str=_signature_str(click["signature"]),
         ),
         click_zone_policy=n["clickZonePolicy"],
+        webp_policy=n["webpPolicy"],
         special_files=[
             SpecialFile(name=sf["name"], required=sf["required"], note=sf.get("note"))
             for sf in n.get("specialFiles", [])

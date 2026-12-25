@@ -21,6 +21,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -32,46 +36,92 @@
     "notes": "Generic HTML5 banner with a standard clickTag. No vendor script required."
   },
   {
-    "sizeLimitBytes": 153600,
+    "sizeLimitBytes": 614400,
     "animationPolicy": {
       "maxAnimationDurationMs": 30000,
       "mustStopAfterLimit": true,
       "policyStatus": "confirmed",
-      "source": "https://support.google.com/google-ads/answer/1722096?hl=en"
+      "source": "https://support.google.com/adspolicy/answer/176108?hl=en"
     },
     "requireMetaAdSize": true,
     "requiredScripts": [],
     "click": {
-      "family": "standard",
+      "family": "none",
       "signature": {
         "__regex__": {
-          "source": "(?<![?&\\w])clickTag\\s*=(?!=)|window\\.clickTag",
+          "source": "(?:ExitApi\\s*\\.\\s*exit\\s*\\(|<gwd-taparea\\b)",
           "flags": "i"
         }
       },
-      "suggestion": "Declare a clickTag and open it on click, e.g. `var clickTag = \"https://example.com\";` then `window.open(window.clickTag, \"_blank\")`."
+      "suggestion": "Google Ads handles the whole ad click. Set the final URL in Google Ads. Standard uploaded display ads need no clickTag or custom exits."
     },
     "clickZonePolicy": {
       "status": "forbidden",
       "source": "https://support.google.com/google-ads/answer/6335679?hl=en"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://support.google.com/google-ads/answer/1722096?hl=en"
+    },
     "specialFiles": [],
     "externalUrls": {
-      "mode": "allow"
+      "mode": "google-assets",
+      "allowedAssetPattern": "^(?:https:)?//(?:fonts\\.googleapis\\.com/(?:css2?|icon)(?:\\?|$)|fonts\\.gstatic\\.com/s/|ajax\\.googleapis\\.com/ajax/libs/jquery/[\\d.]+/jquery(?:\\.min)?\\.js(?:[?#]|$)|s0\\.2mdn\\.net/ads/studio/cached_libs/(?:createjs|tweenjs|easeljs|preloadjs|soundjs|tweenlite|tweenmax|timelinelite|timelinemax|cssplugin|easepack|gsap)(?:[_-][\\w.-]+)?\\.js(?:[?#]|$))"
     },
     "disableClickUrlChange": false,
     "id": "google_ads",
     "label": "Google Ads",
     "group": "google",
-    "notes": "Standard clickTag. GSAP is bundled (internal) rather than via CDN."
+    "packageSource": "https://support.google.com/google-ads/answer/1722096?hl=en",
+    "maxFiles": 40,
+    "fileNamePattern": {
+      "__regex__": {
+        "source": "^[A-Za-z0-9._-]+$",
+        "flags": ""
+      }
+    },
+    "allowedExtensions": [
+      "html",
+      "css",
+      "js",
+      "gif",
+      "png",
+      "jpg",
+      "jpeg",
+      "svg"
+    ],
+    "supportedSizes": [
+      "200x200",
+      "240x400",
+      "250x250",
+      "250x360",
+      "300x250",
+      "336x280",
+      "580x400",
+      "120x600",
+      "160x600",
+      "300x600",
+      "300x1050",
+      "468x60",
+      "728x90",
+      "930x180",
+      "970x90",
+      "970x250",
+      "980x120",
+      "300x50",
+      "320x50",
+      "320x100"
+    ],
+    "requireHtmlDocument": true,
+    "notes": "For uploaded HTML5 display ads. Dynamic remarketing and other formats have separate requirements."
   },
   {
-    "sizeLimitBytes": 153600,
+    "sizeLimitBytes": 10485760,
     "animationPolicy": {
       "policyStatus": "placement-specific",
       "source": "https://support.google.com/campaignmanager/answer/2785592?hl=en"
     },
-    "requireMetaAdSize": true,
+    "requireMetaAdSize": false,
     "requiredScripts": [],
     "click": {
       "family": "standard",
@@ -88,6 +138,10 @@
       "mechanism": "a separate click tag for each exit",
       "source": "https://support.google.com/campaignmanager/answer/3145300?hl=en"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://support.google.com/campaignmanager/answer/3145300?hl=en"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -95,10 +149,30 @@
     "disableClickUrlChange": false,
     "id": "google_campaign_manager",
     "label": "Google Campaign Manager",
+    "packageSource": "https://support.google.com/campaignmanager/answer/3145300?hl=en",
+    "maxFiles": 100,
+    "allowedExtensions": [
+      "html",
+      "htm",
+      "js",
+      "css",
+      "jpg",
+      "jpeg",
+      "gif",
+      "png",
+      "json",
+      "xml",
+      "svg",
+      "eot",
+      "otf",
+      "ttf",
+      "woff",
+      "woff2"
+    ],
     "group": "google"
   },
   {
-    "sizeLimitBytes": 153600,
+    "sizeLimitBytes": null,
     "animationPolicy": {
       "maxAnimationDurationMs": 30000,
       "mustStopAfterLimit": true,
@@ -122,6 +196,10 @@
       "mechanism": "one click tag or exit per landing page",
       "source": "https://support.google.com/displayvideo/answer/7128959?hl=en"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://support.google.com/displayvideo/answer/10261241?hl=en"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -129,6 +207,27 @@
     "disableClickUrlChange": false,
     "id": "google_video_360",
     "label": "Google Display & Video 360",
+    "packageSource": "https://support.google.com/displayvideo/answer/10261241?hl=en",
+    "servedLimitBytes": 5242880,
+    "maxFiles": 100,
+    "allowedExtensions": [
+      "html",
+      "htm",
+      "css",
+      "js",
+      "jpg",
+      "jpeg",
+      "gif",
+      "png",
+      "svg",
+      "dfont",
+      "eot",
+      "otf",
+      "tte",
+      "ttf",
+      "woff",
+      "woff2"
+    ],
     "group": "google"
   },
   {
@@ -152,6 +251,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://yandex.ru/support/direct/ru/products-cpm-campaign/requirements"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -186,6 +289,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://yandex.com/support/adfox/ru/banners/specs/banner-html5"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -219,6 +326,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://ads.vk.ru/en/help/general/branding_ads/branding_html5"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -251,6 +362,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://tt.sberseller.ru/web/desktop/240x400/"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -282,6 +397,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -317,6 +436,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://yandex.com/support/adfox/ru/banners/specs/banner-html5"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -351,6 +474,10 @@
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
     },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://www.adriver.ru/doc/ban/requirements/"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -384,6 +511,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -420,6 +551,10 @@
       "mechanism": "`clickTag0`, `clickTag1`, … with sas-clicktag; leave the insertion Click URL empty",
       "source": "https://help.equativ.com/create-direct-insertion-creatives/manage-click-counting"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://help.equativ.com/creative-specifications/html5-creative-specifications"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -450,6 +585,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "allowed",
+      "source": "https://dsp.adspecs.yahooinc.com/pages/policies-guidelines/html5-guidelines"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -484,6 +623,10 @@
       "status": "unknown",
       "source": "https://help.adroll.com/hc/en-us/articles/360030386192-Animated-HTML5-Web-Ads-Format-Guidelines (archived copy)"
     },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://help.adroll.com/hc/en-us/articles/360030386192-Animated-HTML5-Web-Ads-Format-Guidelines"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -516,6 +659,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "https://learn.microsoft.com/en-us/xandr/industry-reference/use-iab-s-html5-clicktag-standard-on-xandr"
+    },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://learn.microsoft.com/en-us/xandr/invest/html5-creative-guidelines-and-specifications"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -550,6 +697,10 @@
       "status": "supported",
       "mechanism": "extra tags in metadata.json prefixed with `{clickurl}`",
       "source": "https://help.bidtheatre.com/en/articles/4701905-html5-creatives (archived copy)"
+    },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
     },
     "specialFiles": [
       {
@@ -589,6 +740,10 @@
       "mechanism": "`clickTAG + encodeURIComponent(landingUrl)`",
       "source": "https://help.choozle.com/uploading-and-managing-html5-assets"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://help.choozle.com/uploading-and-managing-html5-assets"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -622,6 +777,10 @@
       "status": "supported",
       "mechanism": "named click tags in manifest.json read with `html5.getClickTag(name)`",
       "source": "https://docs.deltaprojects.com/html5/landing_pages.html"
+    },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://docs.deltaprojects.com/html5/"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -657,6 +816,10 @@
       "mechanism": "`EB.clickthrough(name)` on each clickable element",
       "source": "https://support.sizmek.com (archived copy)"
     },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -688,6 +851,10 @@
       "status": "supported",
       "mechanism": "numbered placeholders `#clicktag`, `#clicktag2`, …",
       "source": "https://www.stroeer.de/en/planning-booking/specifications/online-ads/technical-specifications-for-physical-html5-ad/"
+    },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "Ströer technical specifications, HTML5 (stroeerdigitalgroup.atlassian.net, _techSpecs_html5_german)"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -723,6 +890,10 @@
       "mechanism": "`clickTAG + encodeURIComponent(landingUrl)`",
       "source": "https://www.thetradedesk.com/assets/global/documents/Creative_Specifications-en.pdf"
     },
+    "webpPolicy": {
+      "status": "forbidden",
+      "source": "https://www.thetradedesk.com/assets/global/documents/Creative_Specifications-en.pdf"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -756,6 +927,10 @@
       "status": "forbidden",
       "source": "https://emea.adspecs.yahooinc.com/pages/policies-guidelines/html5-guidelines"
     },
+    "webpPolicy": {
+      "status": "allowed",
+      "source": "https://dsp.adspecs.yahooinc.com/pages/policies-guidelines/html5-guidelines"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -785,6 +960,10 @@
     },
     "clickZonePolicy": {
       "status": "unknown",
+      "source": "https://learn.microsoft.com/en-us/xandr/invest/html5-creative-guidelines-and-specifications"
+    },
+    "webpPolicy": {
+      "status": "silent",
       "source": "https://learn.microsoft.com/en-us/xandr/invest/html5-creative-guidelines-and-specifications"
     },
     "specialFiles": [],
@@ -821,6 +1000,10 @@
       "status": "forbidden",
       "source": "https://help.quantcast.com/docs/faq-creatives"
     },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://help.quantcast.com/docs/creative-specifications-display"
+    },
     "specialFiles": [],
     "externalUrls": {
       "mode": "allow"
@@ -829,6 +1012,42 @@
     "id": "quantcast",
     "label": "Quantcast",
     "group": "dsp"
+  },
+  {
+    "sizeLimitBytes": 768000,
+    "animationPolicy": {
+      "policyStatus": "unknown",
+      "source": "https://www.stackadapt.com/display-advertising"
+    },
+    "requireMetaAdSize": true,
+    "requiredScripts": [],
+    "click": {
+      "family": "standard",
+      "signature": {
+        "__regex__": {
+          "source": "(?<![?&\\w])clickTag\\s*=(?!=)|window\\.clickTag",
+          "flags": "i"
+        }
+      },
+      "suggestion": "Declare a clickTag and open it on click, e.g. `var clickTag = \"https://example.com\";` then `window.open(window.clickTag, \"_blank\")`."
+    },
+    "clickZonePolicy": {
+      "status": "unknown",
+      "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "No public specification found (VST-10250)"
+    },
+    "specialFiles": [],
+    "externalUrls": {
+      "mode": "allow"
+    },
+    "disableClickUrlChange": false,
+    "id": "stackadapt",
+    "label": "StackAdapt",
+    "group": "dsp",
+    "notes": "Public spec gives only the 750 KB limit; standard clickTag is assumed until the full StackAdapt spec is confirmed."
   },
   {
     "sizeLimitBytes": 2097152,
@@ -851,6 +1070,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "silent",
+      "source": "https://hub.freewheel.tv/x/O4Yuk"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -885,6 +1108,10 @@
     "clickZonePolicy": {
       "status": "unknown",
       "source": "Not reviewed (VST-10033)"
+    },
+    "webpPolicy": {
+      "status": "unknown",
+      "source": "https://advertising.amazon.com/resources/ad-policy/technical-guidelines"
     },
     "specialFiles": [],
     "externalUrls": {
@@ -929,6 +1156,10 @@
     "clickZonePolicy": {
       "status": "candidate",
       "mechanism": "`clickTag1`, `clickTag2`, …",
+      "source": "https://advertising.amazon.com/resources/ad-policy/technical-guidelines"
+    },
+    "webpPolicy": {
+      "status": "unknown",
       "source": "https://advertising.amazon.com/resources/ad-policy/technical-guidelines"
     },
     "specialFiles": [
